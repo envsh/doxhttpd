@@ -4,7 +4,7 @@
 #include "logic.h"
 #include "cJSON.h"
 #include "qsettings34.h"
-#include "v2flag.h"
+#include "countryflag.h"
 #include "geoip.pb.h"
 #include <pb_decode.h>
 
@@ -1215,7 +1215,7 @@ void V2RayLogic::setNodeRow(int row, int nodeIdx) {
     int avail = 2;
     buildNodeTestView(n, tcp, real, st, geoText, avail);
     QPixmap flag;
-    if (n.country.length() == 2) { flag = v2FlagPixmap(n.country, 14); }
+    if (n.country.length() == 2) { flag = CountryFlag::pixmap(n.country, 14); }
     v2TableSetCell(nodeList, row, 0, name);
     v2TableSetCell(nodeList, row, 1, n.proto);
 #ifdef QT3_BUILD
@@ -1481,7 +1481,7 @@ void V2RayLogic::updateFavRowByNodeId(const QString& nodeId) {
     int avail = 2;
     buildNodeTestView(n, tcp, real, st, geoText, avail);
     QPixmap flag;
-    if (n.country.length() == 2) { flag = v2FlagPixmap(n.country, 14); }
+    if (n.country.length() == 2) { flag = CountryFlag::pixmap(n.country, 14); }
     v2TableSetCell(favList, row, 0, name);
     v2TableSetCell(favList, row, 1, n.proto);
 #ifdef QT3_BUILD

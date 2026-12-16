@@ -55,8 +55,8 @@ QRENCODE_CFLAGS = $$system(pkg-config --cflags libqrencode 2>/dev/null)
     message("libqrencode: not found, QR support disabled")
 }
 
-SOURCES = main.cpp mainwin.cpp logic.cpp v2flag.cpp ../../qlcomp/compat34.cpp ../../qlcomp/qthooks.cpp ../../qlcomp/cJSON.c ../../qlcomp/qsettings34.cpp
-HEADERS = logic.h v2flag.h ../../qlcomp/qsettings34.h ../../qlcomp/lambdaslot.h
+SOURCES = main.cpp mainwin.cpp logic.cpp ../../qlcomp/countryflag.cpp ../../qlcomp/compat34.cpp ../../qlcomp/qthooks.cpp ../../qlcomp/cJSON.c ../../qlcomp/qsettings34.cpp
+HEADERS = logic.h ../../qlcomp/countryflag.h ../../qlcomp/qsettings34.h ../../qlcomp/lambdaslot.h
 DESTDIR = ../../../qltox/plugins/uiapps
 
 MOC_DIR = .
