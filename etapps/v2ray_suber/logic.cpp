@@ -592,6 +592,8 @@ V2RayLogic::V2RayLogic(QObject* parent)
     testCancel = false;
     testDone = 0;
     testTotal = 0;
+    testOk = 0;
+    testFail = 0;
     testCoreWaitTries = 0;
     testPort = 0;
     testUrl = "https://www.gstatic.com/generate_204";
@@ -5301,11 +5303,11 @@ void V2RayLogic::startTestBatchFor(bool real, const V2IndexList& idxs) {
     testIsReal = real;
     testCancel = false;
     testDone = 0;
+    testOk = 0;
+    testFail = 0;
     testTotal = (int)testQueue.count();
     v2SetTestBtns(testTcpSelBtn, testRealSelBtn, testTcpAllBtn, testRealAllBtn, testStopBtn, true);
-    if (nodeStatus) {
-        nodeStatus->setText(qFromUtf8("测试中：0/") + QString::number(testTotal));
-    }
+    updateTestStatus();
     appendLogWithPrefix(qFromUtf8("[测速]"),
         (real ? qFromUtf8("开始真连接批量测试，共 ") : qFromUtf8("开始 TCP 批量测试，共 "))
         + QString::number(testTotal) + qFromUtf8(" 个节点"));
@@ -5340,11 +5342,11 @@ void V2RayLogic::startTestBatch(bool real, bool all) {
     testIsReal = real;
     testCancel = false;
     testDone = 0;
+    testOk = 0;
+    testFail = 0;
     testTotal = (int)testQueue.count();
     v2SetTestBtns(testTcpSelBtn, testRealSelBtn, testTcpAllBtn, testRealAllBtn, testStopBtn, true);
-    if (nodeStatus) {
-        nodeStatus->setText(qFromUtf8("测试中：0/") + QString::number(testTotal));
-    }
+    updateTestStatus();
     appendLogWithPrefix(qFromUtf8("[测速]"),
         (real ? qFromUtf8("开始真连接批量测试，共 ") : qFromUtf8("开始 TCP 批量测试，共 "))
         + QString::number(testTotal) + qFromUtf8(" 个节点"));
@@ -5369,16 +5371,13 @@ void V2RayLogic::startNextTest() {
         return;
     }
     emit testProgress(testDone, testTotal, idx);
-    if (nodeStatus) {
-        nodeStatus->setText(qFromUtf8("测试中：") + QString::number(testDone)
-            + "/" + QString::number(testTotal));
-    }
+    updateTestStatus();
     if (!nodes[idx].supported) {
         const QString nid = nodes[idx].id;
         nodes[idx].tcpMs = -1;
         nodes[idx].realMs = -1;
         nodes[idx].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
-        ++testDone;
+        noteTestResult(false);
         appendLogWithPrefix(qFromUtf8("[测速]"),
             nodes[idx].name + qFromUtf8("：不支持（需 Xray/未实现），跳过"));
         updateNodeTestRow(nid);
@@ -5475,7 +5474,7 @@ void V2RayLogic::onLatExited() {
                 + qFromUtf8("TCP 失败：") + hint);
         }
     }
-    ++testDone;
+    noteTestResult(latGotConnected);
     const QString nid = (idx >= 0 && idx < (int)nodes.count()) ? nodes[idx].id : QString();
     updateNodeTestRow(nid);
     saveNodes();
@@ -5522,7 +5521,7 @@ void V2RayLogic::startRealTest(int idx) {
         const QString nid = nodes[idx].id;
         nodes[idx].realMs = -1;
         nodes[idx].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
-        ++testDone;
+        noteTestResult(false);
         updateNodeTestRow(nid);
         saveNodes();
         QTimer::singleShot(0, this, SLOT(onContinueTest()));
@@ -5537,7 +5536,7 @@ void V2RayLogic::startRealTest(int idx) {
             const QString nid = nodes[idx].id;
             nodes[idx].realMs = -1;
             nodes[idx].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
-            ++testDone;
+            noteTestResult(false);
             updateNodeTestRow(nid);
             saveNodes();
             QTimer::singleShot(0, this, SLOT(onContinueTest()));
@@ -5576,7 +5575,7 @@ void V2RayLogic::startRealTest(int idx) {
         const QString nid = nodes[idx].id;
         nodes[idx].realMs = -1;
         nodes[idx].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
-        ++testDone;
+        noteTestResult(false);
         updateNodeTestRow(nid);
         saveNodes();
         QTimer::singleShot(0, this, SLOT(onContinueTest()));
@@ -5653,7 +5652,7 @@ void V2RayLogic::waitTestCoreReady() {
             nodes[idxBad].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
             nid = nodes[idxBad].id;
         }
-        ++testDone;
+        noteTestResult(false);
         updateNodeTestRow(nid);
         saveNodes();
         advanceAfterTestCore();
@@ -5671,7 +5670,7 @@ void V2RayLogic::waitTestCoreReady() {
             nodes[idx].testedAt = QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
             nid = nodes[idx].id;
         }
-        ++testDone;
+        noteTestResult(false);
         updateNodeTestRow(nid);
         saveNodes();
         advanceAfterTestCore();
@@ -5765,12 +5764,26 @@ void V2RayLogic::onRealCurlExited() {
             + (es.isEmpty() ? QString() : qFromUtf8("；") + es) + qFromUtf8("）"));
     }
     if (testCoreProc) { testCoreProc->tryTerminate(); }   /* 删除由 onTestCoreGone 负责 */
-    ++testDone;
+    noteTestResult(ms >= 0);
     const QString nid = (idx >= 0 && idx < (int)nodes.count()) ? nodes[idx].id : QString();
     updateNodeTestRow(nid);
     saveNodes();
     emit testProgress(testDone, testTotal, idx);
     advanceAfterTestCore();
+}
+
+void V2RayLogic::noteTestResult(bool ok) {
+    ++testDone;
+    if (ok) { ++testOk; } else { ++testFail; }
+    updateTestStatus();
+}
+
+void V2RayLogic::updateTestStatus() {
+    if (!nodeStatus) { return; }
+    nodeStatus->setText(qFromUtf8("测试中：") + QString::number(testDone)
+        + "/" + QString::number(testTotal)
+        + qFromUtf8(" · 成功 ") + QString::number(testOk)
+        + qFromUtf8(" / 失败 ") + QString::number(testFail));
 }
 
 void V2RayLogic::finishTest() {
@@ -5779,12 +5792,17 @@ void V2RayLogic::finishTest() {
     if (testCoreProc) { testCoreProc->tryTerminate(); }
     if (testCurlProc && testCurlProc->isRunning()) { testCurlProc->tryTerminate(); }
     testQueue.clear();
+    bool canceled = testCancel;
     testIsReal = false;
     testCancel = false;
     int done = testDone;
     int total = testTotal;
+    int ok = testOk;
+    int fail = testFail;
     testDone = 0;
     testTotal = 0;
+    testOk = 0;
+    testFail = 0;
     testCoreWaitTries = 0;
     curLatIndex = -1;
     latBusy = false;
@@ -5792,11 +5810,24 @@ void V2RayLogic::finishTest() {
     emit nodesChanged();
     saveNodes();
     appendLogWithPrefix(qFromUtf8("[测速]"),
-        qFromUtf8("测试结束：") + QString::number(done) + "/" + QString::number(total));
+        canceled
+            ? (qFromUtf8("测试已停止：成功 ") + QString::number(ok)
+               + qFromUtf8(" / 失败 ") + QString::number(fail)
+               + qFromUtf8(" / 已测 ") + QString::number(done)
+               + "/" + QString::number(total))
+            : (qFromUtf8("测试结束：成功 ") + QString::number(ok)
+               + qFromUtf8(" / 失败 ") + QString::number(fail)
+               + qFromUtf8(" / 共 ") + QString::number(total)));
     v2SetTestBtns(testTcpSelBtn, testRealSelBtn, testTcpAllBtn, testRealAllBtn, testStopBtn, false);
     if (nodeStatus) {
-        nodeStatus->setText(qFromUtf8("状态：测试结束（") + QString::number(done)
-            + "/" + QString::number(total) + qFromUtf8("）"));
+        nodeStatus->setText(canceled
+            ? (qFromUtf8("状态：测试已停止 · 成功 ") + QString::number(ok)
+               + qFromUtf8(" / 失败 ") + QString::number(fail)
+               + qFromUtf8("（已测 ") + QString::number(done)
+               + "/" + QString::number(total) + qFromUtf8("）"))
+            : (qFromUtf8("状态：测试结束 · 成功 ") + QString::number(ok)
+               + qFromUtf8(" / 失败 ") + QString::number(fail)
+               + qFromUtf8("（共 ") + QString::number(total) + qFromUtf8("）")));
     }
     if (testStopBtn) { testStopBtn->setEnabled(false); }
     emit testFinished();

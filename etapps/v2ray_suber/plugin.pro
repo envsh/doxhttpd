@@ -55,6 +55,8 @@ QRENCODE_CFLAGS = $$system(pkg-config --cflags libqrencode 2>/dev/null)
     message("libqrencode: not found, QR support disabled")
 }
 
+macx: LIBS += -framework CoreFoundation -framework CoreText
+
 SOURCES = main.cpp mainwin.cpp logic.cpp ../../qlcomp/countryflag.cpp ../../qlcomp/compat34.cpp ../../qlcomp/qthooks.cpp ../../qlcomp/cJSON.c ../../qlcomp/qsettings34.cpp
 HEADERS = logic.h ../../qlcomp/countryflag.h ../../qlcomp/qsettings34.h ../../qlcomp/lambdaslot.h
 DESTDIR = ../../../qltox/plugins/uiapps

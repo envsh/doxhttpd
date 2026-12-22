@@ -297,6 +297,8 @@ private:
     void startTestBatch(bool real, bool all);
     void startTestBatchFor(bool real, const V2IndexList& idxs);
     void startNextTest();
+    void noteTestResult(bool ok);
+    void updateTestStatus();
     void finishTest();
     int  pickFreePort();
     void startRealTest(int idx);
@@ -357,6 +359,8 @@ private:
     bool testCancel;
     int  testDone;
     int  testTotal;
+    int  testOk;
+    int  testFail;
     int  testCoreWaitTries;   /* 临时核心就绪轮询计数（100ms/次） */
     int  testPort;             /* 真连接测试临时 SOCKS 端口 */
     QString testUrl;           /* 默认 https://www.gstatic.com/generate_204 */
